@@ -1,0 +1,11 @@
+{
+  "name": "mensa-prep",
+  "version": "1.0.0",
+  "description": "Unofficial practice papers, drills and a study guide for the Mensa admission test.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "test": "node --test tests/*.test.mjs"
+  }
+}
