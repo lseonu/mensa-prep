@@ -43,8 +43,9 @@ function record(session) {
     c.total++;
     if (session.answers[i] === q.answerIndex) c.right++;
   });
-  if (session.mode !== 'practice') {
-    s.mocks.push({ when: Date.now(), label: session.label, score: score(session), of: session.questions.length });
+  if (session.mode === 'practice') s.drills = (s.drills || 0) + 1;
+  else {
+    s.mocks.push({ when: Date.now(), kind: session.mode, label: session.label, score: score(session), of: session.questions.length });
     s.mocks = s.mocks.slice(-20);
   }
   save(s);
@@ -65,64 +66,167 @@ const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.max(0, sec) % 60).
 let session = null;
 let timer = null;
 
-function home() {
-  clearInterval(timer);
-  session = null;
-  const s = load();
+let tab = 'guide';
+const DOCS = 'https://github.com/lseonu/mensa-prep/blob/main/docs/';
+const DRILLS_GOAL = 3;
+const isExam = (m) => m.kind === 'exam' || /exam/i.test(m.label);
+
+// The guided path: each step is done from saved progress, and the first open one is "next".
+function steps(s) {
+  const papers = s.mocks.filter((m) => !isExam(m));
+  const exams = s.mocks.filter(isExam);
+  const drills = s.drills || 0;
+  const tried = CATEGORIES.filter((c) => s.cats[c.id]?.total >= 3).sort((a, b) => s.cats[a.id].right / s.cats[a.id].total - s.cats[b.id].right / s.cats[b.id].total);
+  const weak = (tried.length ? tried : CATEGORIES).slice(0, 3);
+  const best = (list) => list.reduce((m, x) => Math.max(m, Math.round((100 * x.score) / x.of)), 0);
+  return [
+    {
+      title: 'See what the test looks like',
+      time: '3 min read',
+      text: 'Seven short timed sections, 10 to 25 seconds a question. Know the format before you practise it.',
+      done: !!s.read,
+      doneNote: 'Read',
+      actions: `<a class="btn primary" data-read href="${DOCS}test-format.md" target="_blank" rel="noopener">Read the test format</a><button class="ghost" data-skipread>I already know it</button>`,
+    },
+    {
+      title: 'Take Paper A cold',
+      time: `${MOCK_MINUTES} min`,
+      text: `${MOCK_COUNT} mixed questions with no feedback until the end. This is your baseline and shows which question types cost you points.`,
+      done: papers.length > 0,
+      doneNote: `Best paper score ${best(papers)}%`,
+      actions: '<button class="primary" data-paper="A">Start Paper A</button>',
+    },
+    {
+      title: 'Drill your weakest question types',
+      time: '5 min each',
+      text: `Ten untimed questions with an explanation after each. ${tried.length ? 'These are your three lowest so far:' : 'Start with these:'}`,
+      done: drills >= DRILLS_GOAL,
+      progress: `${Math.min(drills, DRILLS_GOAL)} of ${DRILLS_GOAL} drills done`,
+      doneNote: `${drills} drills done`,
+      actions: weak.map((c, k) => `<button class="${k ? '' : 'primary'}" data-cat="${c.id}">${c.name}${s.cats[c.id] ? ` · ${pct(s.cats[c.id].right, s.cats[c.id].total)}` : ''}</button>`).join(''),
+    },
+    {
+      title: 'Sit the seven-section exam',
+      time: `${EXAM_MINUTES} min`,
+      text: `${EXAM_COUNT} questions in seven separately timed sections, like the real thing. Skip and return inside a section; no going back to an earlier one.`,
+      done: exams.length > 0,
+      doneNote: `Best exam score ${best(exams)}%`,
+      actions: '<button class="primary" data-exam="1">Start Exam 1</button>',
+    },
+    {
+      title: 'Repeat until you finish in time',
+      time: 'ongoing',
+      text: 'Alternate drills with fresh papers and exams. Stop two days before the real test.',
+      done: false,
+      actions: '<button class="primary" data-exam="random">Random exam</button><button data-paper="random">Random paper</button>',
+    },
+  ];
+}
+
+function guideHtml(s) {
+  const list = steps(s);
+  const next = list.findIndex((x) => !x.done);
+  const doneCount = list.filter((x) => x.done).length;
+  const items = list
+    .map((x, k) => {
+      const state = x.done ? 'done' : k === next ? 'next' : 'later';
+      return `<li class="step ${state}">
+        <span class="dot">${x.done ? '✓' : k + 1}</span>
+        <div class="body">
+          <h3>${x.title} <span class="time">${x.done ? x.doneNote : x.time}</span></h3>
+          ${state === 'done' ? '' : `<p>${x.text}</p>`}
+          ${state === 'next' && x.progress ? `<p class="muted">${x.progress}</p>` : ''}
+          ${state === 'next' ? `<div class="row">${x.actions}</div>` : ''}
+        </div>
+      </li>`;
+    })
+    .join('');
+  return `
+    <div class="pathhead">
+      <h2>Your path to test day</h2>
+      <span class="muted">Step ${Math.min(next + 1, list.length)} of ${list.length}</span>
+    </div>
+    <div class="bar"><i style="width:${(100 * doneCount) / (list.length - 1)}%"></i></div>
+    <ol class="steps">${items}</ol>
+    <p class="muted">Want something else? Use the tabs above to pick any drill, paper or exam directly.</p>`;
+}
+
+function drillsHtml(s) {
   const cards = CATEGORIES.map((c) => {
     const st = s.cats[c.id];
     return `<button class="card" data-cat="${c.id}">
       <h3>${c.name}</h3><p>${c.blurb}</p>
-      <span class="stat">${st ? `${pct(st.right, st.total)} of ${st.total} answered` : 'Not tried yet'}</span>
+      <span class="stat">${st ? `${pct(st.right, st.total)} right · ${st.total} answered` : 'Not tried yet'}</span>
     </button>`;
   }).join('');
-  const papers = PAPERS.map(
-    (p) => `<span class="paper"><button data-paper="${p.id}">Paper ${p.id}</button><button class="ghost" data-print="${p.id}" title="Printable version with answer key">Print</button></span>`,
-  ).join('');
-  const history = s.mocks.length
-    ? `<ul class="history">${s.mocks
-        .slice()
-        .reverse()
-        .map((m) => `<li>${new Date(m.when).toLocaleDateString()} · ${m.label} · <b>${m.score}/${m.of}</b></li>`)
-        .join('')}</ul>`
-    : '<p class="muted">No timed papers taken yet.</p>';
+  const levels = LEVELS.map((l) => `<button data-level="${l.id}" class="${l.id === getLevel() ? 'on' : ''}">${l.name}</button>`).join('');
+  return `
+    <h2>Practise one question type</h2>
+    <p class="muted">Ten untimed questions with an explanation after each one.</p>
+    <div class="setting"><span>Figure difficulty</span><span class="seg">${levels}</span><span class="muted">Applies to matrix, analogy and sequence questions everywhere.</span></div>
+    <div class="cards">${cards}</div>`;
+}
+
+function testsHtml() {
+  const papers = PAPERS.map((p) => `<span class="paper"><button data-paper="${p.id}">Paper ${p.id}</button><button class="ghost" data-print="${p.id}" title="Printable version with answer key">Print</button></span>`).join('');
   const exams = EXAMS.map((e) => `<button data-exam="${e.id}">Exam ${e.id}</button>`).join('');
-  const levels = LEVELS.map((l) => `<option value="${l.id}" ${l.id === getLevel() ? 'selected' : ''}>${l.name}</option>`).join('');
-  app.innerHTML = `
-    <section>
-      <h2>Sectioned exam</h2>
-      <p>Seven separately timed sections in the order reported for the US admission test: ${EXAM_SECTIONS.map((x) => x.name.toLowerCase()).join(', ')}. ${EXAM_COUNT} questions, ${EXAM_MINUTES} minutes of working time. Inside a section you can skip and come back; once a section ends you cannot return to it.</p>
+  return `
+    <div class="panel">
+      <h2>Seven-section exam <span class="time">${EXAM_COUNT} questions · ${EXAM_MINUTES} min</span></h2>
+      <p>Closest to the reported US test. Each section has its own clock:</p>
+      <ol class="chips">${EXAM_SECTIONS.map((x) => `<li>${x.name}<span>${x.count} in ${x.minutes} min</span></li>`).join('')}</ol>
       <div class="row">${exams}<button class="primary" data-exam="random">Random exam</button></div>
-    </section>
-    <section>
-      <h2>Difficulty</h2>
-      <p><label>Figure questions: <select id="level">${levels}</select></label>
-      <span class="muted">Changes matrix, figure analogy and figure sequence questions everywhere. Hard adds rotation and size progressions and two rules acting on one feature.</span></p>
-    </section>
-    <section>
-      <h2>Timed practice papers</h2>
-      <p>${MOCK_COUNT} mixed questions in ${MOCK_MINUTES} minutes, no feedback until the end. Papers A–E are fixed, so you can compare scores with a friend or retake one later. "Random paper" is new every time.</p>
+    </div>
+    <div class="panel">
+      <h2>Mixed practice paper <span class="time">${MOCK_COUNT} questions · ${MOCK_MINUTES} min</span></h2>
+      <p>One clock, every question type shuffled together. Papers A–E are fixed, so you can retake one later and compare.</p>
       <div class="row">${papers}<button class="primary" data-paper="random">Random paper</button></div>
-    </section>
-    <section>
-      <h2>Practise by question type</h2>
-      <p>Ten untimed questions with an explanation after each one.</p>
-      <div class="cards">${cards}</div>
-    </section>
-    <section>
-      <h2>Your paper history</h2>
-      ${history}
-      <button class="ghost" id="reset">Clear my saved progress</button>
-    </section>`;
-  app.querySelectorAll('[data-cat]').forEach((b) => (b.onclick = () => startPractice(b.dataset.cat)));
-  app.querySelectorAll('[data-paper]').forEach((b) => (b.onclick = () => startMock(b.dataset.paper)));
-  app.querySelectorAll('[data-print]').forEach((b) => (b.onclick = () => printPaper(b.dataset.print)));
-  app.querySelectorAll('[data-exam]').forEach((b) => (b.onclick = () => startExam(b.dataset.exam)));
-  app.querySelector('#level').onchange = (e) => save({ ...load(), level: Number(e.target.value) });
-  app.querySelector('#reset').onclick = () => {
+    </div>`;
+}
+
+function progressHtml(s) {
+  const rows = CATEGORIES.map((c) => {
+    const st = s.cats[c.id];
+    const p = st ? Math.round((100 * st.right) / st.total) : 0;
+    return `<div class="meter"><span>${c.name}</span><div class="bar"><i style="width:${p}%"></i></div><b>${st ? `${p}%` : '—'}</b><span class="muted">${st ? `${st.total} answered` : 'not tried'}</span></div>`;
+  }).join('');
+  const history = s.mocks.length
+    ? `<ul class="history">${s.mocks.slice().reverse().map((m) => `<li><span>${new Date(m.when).toLocaleDateString()}</span><span>${m.label}</span><b>${m.score}/${m.of} · ${pct(m.score, m.of)}</b></li>`).join('')}</ul>`
+    : '<p class="muted">No timed papers or exams taken yet.</p>';
+  return `
+    <h2>Accuracy by question type</h2>
+    <div class="meters">${rows}</div>
+    <h2>Papers and exams</h2>
+    ${history}
+    <p class="muted">Raw practice scores, not IQ estimates. Saved in this browser only.</p>
+    <button class="ghost" id="reset">Clear my saved progress</button>`;
+}
+
+function home() {
+  clearInterval(timer);
+  session = null;
+  const s = load();
+  const tabs = [['guide', 'Guide'], ['drills', 'Drills'], ['tests', 'Papers & exams'], ['progress', 'Progress']];
+  const body = { guide: guideHtml, drills: drillsHtml, tests: testsHtml, progress: progressHtml }[tab](s);
+  app.innerHTML = `
+    <nav class="tabs">${tabs.map(([id, name]) => `<button data-tab="${id}" class="${id === tab ? 'on' : ''}">${name}</button>`).join('')}</nav>
+    <section class="view">${body}</section>`;
+  const on = (sel, fn) => app.querySelectorAll(sel).forEach((b) => (b.onclick = () => fn(b)));
+  on('[data-tab]', (b) => { tab = b.dataset.tab; home(); });
+  on('[data-cat]', (b) => startPractice(b.dataset.cat));
+  on('[data-paper]', (b) => startMock(b.dataset.paper));
+  on('[data-print]', (b) => printPaper(b.dataset.print));
+  on('[data-exam]', (b) => startExam(b.dataset.exam));
+  on('[data-level]', (b) => { save({ ...load(), level: Number(b.dataset.level) }); home(); });
+  const markRead = () => { save({ ...load(), read: true }); home(); };
+  on('[data-skipread]', markRead);
+  app.querySelectorAll('[data-read]').forEach((a) => a.addEventListener('click', () => setTimeout(markRead, 0)));
+  on('#reset', () => {
+    if (!window.confirm('Clear all saved progress on this browser?')) return;
     save({ cats: {}, mocks: [], level: getLevel() });
     home();
-  };
+  });
+  window.scrollTo(0, 0);
 }
 
 function paperQuestions(id) {
@@ -182,11 +286,11 @@ function sectionIntro() {
   const perQuestion = Math.round((sec.minutes * 60) / sec.questions.length);
   app.innerHTML = `
     <div class="qhead"><button class="ghost" id="quit">← Quit</button><span>${session.label}</span><span></span></div>
-    <section>
+    <section class="view">
       <h2>Section ${session.s + 1} of ${session.sections.length}: ${sec.name}</h2>
       <p>${sec.questions.length} questions in ${sec.minutes} minutes, about ${perQuestion} seconds each. You can skip questions and return to them until the time runs out or you end the section. You cannot come back to this section afterwards.</p>
-      <ol class="sections">${session.sections.map((x, k) => `<li class="${k < session.s ? 'past' : k === session.s ? 'now' : ''}">${x.name} · ${x.questions.length} questions · ${x.minutes} min</li>`).join('')}</ol>
-      <div class="row"><button class="primary" id="begin">Start section</button></div>
+      <div class="row"><button class="primary big" id="begin">Start the ${sec.minutes}-minute clock</button></div>
+      <ol class="steps compact">${session.sections.map((x, k) => `<li class="step ${k < session.s ? 'done' : k === session.s ? 'next' : 'later'}"><span class="dot">${k < session.s ? '✓' : k + 1}</span><div class="body"><h3>${x.name} <span class="time">${k < session.s ? `${x.answers.filter((a) => a != null).length} of ${x.questions.length} answered` : `${x.questions.length} questions · ${x.minutes} min`}</span></h3></div></li>`).join('')}</ol>
     </section>`;
   app.querySelector('#quit').onclick = home;
   app.querySelector('#begin').onclick = () => {
@@ -245,18 +349,21 @@ function render() {
   app.innerHTML = `
     <div class="qhead">
       <button class="ghost" id="quit">← Quit</button>
-      <span>${where} · Question ${i + 1} of ${questions.length}</span>
+      <span><b>${where}</b> · Question ${i + 1} of ${questions.length}</span>
       ${timed ? `<span id="clock" class="clock">${clock(Math.round((session.deadline - Date.now()) / 1000))}</span>` : '<span></span>'}
     </div>
+    <div class="bar thin"><i style="width:${(100 * (timed ? answers.filter((a) => a != null).length : i + (reveal ? 1 : 0))) / questions.length}%"></i></div>
+    <div class="qcard">
     <p class="instr">${q.title}</p>
     <div class="prompt">${q.promptHtml}</div>
     <div class="options ${q.figureOptions ? 'figs' : ''}">${optionsHtml(q, chosen, reveal)}</div>
+    </div>
     ${reveal ? `<div class="explain ${chosen === q.answerIndex ? 'ok' : 'no'}"><b>${chosen === q.answerIndex ? 'Correct.' : 'Not quite.'}</b> ${q.explanation}</div>` : ''}
     <div class="row nav">
       ${timed ? `<button id="prev" ${i === 0 ? 'disabled' : ''}>Back</button>` : ''}
       ${timed || reveal ? `<button class="primary" id="next">${exam ? (chosen == null ? 'Skip' : 'Next') : last ? 'Finish' : 'Next'}</button>` : ''}
       ${exam ? '<button id="endsec">End section</button>' : ''}
-      ${timed ? `<span class="muted">${answers.filter((a) => a != null).length} answered. Skip and come back if stuck.</span>` : '<span class="muted">Keys 1–6 answer, Enter continues.</span>'}
+      <span class="muted hint">${timed ? `${answers.filter((a) => a != null).length} of ${questions.length} answered · ` : ''}Keys 1–6 answer, Enter moves on</span>
     </div>
     ${palette}`;
   app.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { session.i = Number(b.dataset.go); render(); }));
@@ -326,28 +433,28 @@ function finish() {
   const s = session;
   const total = s.questions.length;
   const right = score(s);
-  const perCat = CATEGORIES.map((c) => {
-    const idx = s.questions.map((q, i) => (q.category === c.id ? i : -1)).filter((i) => i >= 0);
-    if (!idx.length) return '';
-    const r = idx.filter((i) => s.answers[i] === s.questions[i].answerIndex).length;
-    return `<tr><td>${c.name}</td><td>${r} / ${idx.length}</td></tr>`;
-  }).join('');
-  const perSection = (s.sections || [])
-    .map((x) => {
-      const r = x.questions.filter((q, k) => x.answers[k] === q.answerIndex).length;
-      const done = x.questions.filter((_, k) => x.answers[k] != null).length;
-      return `<tr><td>${x.name}</td><td>${r} / ${x.questions.length}</td><td class="muted">${done} answered in ${x.minutes} min</td></tr>`;
-    })
-    .join('');
+  const line = (name, r, n, note = '') =>
+    `<div class="meter"><span>${name}</span><div class="bar"><i style="width:${(100 * r) / n}%"></i></div><b>${r} / ${n}</b><span class="muted">${note}</span></div>`;
+  const rows = s.sections
+    ? s.sections.map((x) => line(x.name, x.questions.filter((q, k) => x.answers[k] === q.answerIndex).length, x.questions.length, `${x.answers.filter((a) => a != null).length} answered in ${x.minutes} min`))
+    : CATEGORIES.map((c) => {
+        const idx = s.questions.map((q, i) => (q.category === c.id ? i : -1)).filter((i) => i >= 0);
+        return idx.length ? line(c.name, idx.filter((i) => s.answers[i] === s.questions[i].answerIndex).length, idx.length) : '';
+      });
+  const blank = s.questions.filter((_, i) => s.answers[i] == null).length;
+  const wrongOnly = s.mode !== 'practice';
   app.innerHTML = `
-    <section>
-      <h2>${s.label}: ${right} / ${total} (${pct(right, total)})</h2>
-      <table class="breakdown">${perSection || perCat}</table>
-      <p class="muted">This is a raw practice score, not an IQ estimate. Use it to find your weakest question type and to check that you are finishing in time.</p>
-      <div class="row"><button class="primary" id="home">Back to start</button></div>
+    <section class="view">
+      <p class="muted">${s.label}</p>
+      <div class="scoreline"><span class="big">${right}<small> / ${total}</small></span><span class="pill">${pct(right, total)} correct</span>${blank ? `<span class="pill warn">${blank} left blank</span>` : ''}</div>
+      <div class="meters">${rows.join('')}</div>
+      <p class="muted">A raw practice score, not an IQ estimate. Drill the shortest bars next${blank ? ', and guess rather than leave blanks' : ''}.</p>
+      <div class="row"><button class="primary" id="home">Back to your path</button>${wrongOnly ? '<label class="check"><input type="checkbox" id="misses" checked> Review only the ones I missed</label>' : ''}</div>
     </section>
-    <section><h2>Review</h2>${reviewHtml(s)}</section>`;
-  app.querySelector('#home').onclick = home;
+    <section class="${wrongOnly ? 'misses' : ''}" id="review"><h2>Review</h2>${reviewHtml(s)}</section>`;
+  app.querySelector('#home').onclick = () => { tab = 'guide'; home(); };
+  const misses = app.querySelector('#misses');
+  if (misses) misses.onchange = () => app.querySelector('#review').classList.toggle('misses', misses.checked);
   window.scrollTo(0, 0);
 }
 

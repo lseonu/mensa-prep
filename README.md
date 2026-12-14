@@ -23,6 +23,7 @@ python3 -m http.server 8000     # or: npm start
 
 What it does:
 
+- **Guide**: a five-step path (read the format, baseline paper, drill your weakest types, seven-section exam, repeat) that shows only the next thing to do and ticks steps off from your saved progress. The Drills, Papers & exams and Progress tabs let you go straight to anything.
 - **Sectioned exam**: seven separately timed sections in the order reported for the US test (general knowledge, odd word out, word opposites, figure analogies, figure sequences, quantitative knowledge, quantitative reasoning). 165 questions in 41 minutes of working time. You can skip and return inside a section, but not go back to an earlier one. Exams 1 and 2 are fixed; "Random exam" is new each time.
 - **Difficulty**: Easy, Standard or Hard for the figure questions. Hard adds rotation and size progressions and two rules acting on one feature.
 - **Practice papers A–E**: 40 mixed questions in 20 minutes, no feedback until the end, then a per-section breakdown and a full review with explanations. The five papers are fixed, so everyone gets the same questions. "Random paper" builds a new one each time.
