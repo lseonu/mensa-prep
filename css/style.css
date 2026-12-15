@@ -134,3 +134,19 @@ button.ghost { background: none; border-color: transparent; color: var(--muted);
   header, .noprint { display: none; }
   .series { font-size: 1.2rem; }
 }
+
+/* in-app reader */
+.docpick { margin-bottom: 18px; flex-wrap: wrap; }
+.doc { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px 26px 20px; line-height: 1.6; max-width: 760px; }
+.doc h1 { font-size: 1.5rem; margin: 18px 0 10px; }
+.doc h2 { font-size: 1.15rem; margin: 28px 0 8px; padding-top: 18px; border-top: 1px solid var(--line); }
+.doc h3 { font-size: 1rem; margin: 20px 0 6px; }
+.doc blockquote { margin: 12px 0; padding: 10px 14px; background: var(--soft); border-radius: 10px; color: var(--muted); font-size: 0.92rem; }
+.doc li { margin: 4px 0; }
+.doc a { color: var(--accent); }
+.doc code { background: var(--soft); border-radius: 4px; padding: 1px 5px; font-size: 0.9em; }
+.doc .tablewrap { overflow-x: auto; margin: 12px 0; }
+.doc table { border-collapse: collapse; font-size: 0.92rem; }
+.doc th, .doc td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+.doc th { background: var(--soft); }
+@media (max-width: 600px) { .doc { padding: 4px 16px 14px; } }

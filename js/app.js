@@ -1,4 +1,5 @@
 import { makeRng } from './rng.js';
+import { renderMarkdown } from './markdown.js';
 import { CATEGORIES, EXAM_SECTIONS, LEVELS, buildExam, buildSet, mockPlan } from './generators/index.js';
 
 const app = document.querySelector('#app');
@@ -67,7 +68,9 @@ let session = null;
 let timer = null;
 
 let tab = 'guide';
-const DOCS = 'https://github.com/lseonu/mensa-prep/blob/main/docs/';
+let doc = 'test-format';
+const DOC_LIST = [['test-format', 'What to expect'], ['study-guide', 'Study plan'], ['sample-questions', 'Worked examples'], ['resources', 'Official resources']];
+const docCache = {};
 const DRILLS_GOAL = 3;
 const isExam = (m) => m.kind === 'exam' || /exam/i.test(m.label);
 
@@ -86,7 +89,7 @@ function steps(s) {
       text: 'Seven short timed sections, 10 to 25 seconds a question. Know the format before you practise it.',
       done: !!s.read,
       doneNote: 'Read',
-      actions: `<a class="btn primary" data-read href="${DOCS}test-format.md" target="_blank" rel="noopener">Read the test format</a><button class="ghost" data-skipread>I already know it</button>`,
+      actions: '<button class="primary" data-doc="test-format">Read the test format</button><button class="ghost" data-skipread>I already know it</button>',
     },
     {
       title: 'Take Paper A cold',
@@ -151,6 +154,40 @@ function guideHtml(s) {
     <p class="muted">Want something else? Use the tabs above to pick any drill, paper or exam directly.</p>`;
 }
 
+function readHtml() {
+  const picks = DOC_LIST.map(([id, name]) => `<button data-doc="${id}" class="${id === doc ? 'on' : ''}">${name}</button>`).join('');
+  return `
+    <div class="seg docpick">${picks}</div>
+    <article class="doc" id="doc"><p class="muted">Loading…</p></article>
+    <div class="row"><button class="primary" data-tab="guide">Done reading, back to the guide</button></div>`;
+}
+
+async function loadDoc() {
+  const want = doc;
+  try {
+    if (!docCache[want]) {
+      const res = await fetch(`docs/${want}.md`);
+      if (!res.ok) throw new Error(res.status);
+      docCache[want] = renderMarkdown(await res.text());
+    }
+  } catch {
+    docCache[want] = null;
+  }
+  const el = document.getElementById('doc');
+  if (!el || doc !== want) return;
+  el.innerHTML = docCache[want] ?? '<p>This page could not be loaded. Open the app through a web server (for example <code>npm start</code>), not as a file.</p>';
+  el.querySelectorAll('[data-doc]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); openDoc(a.dataset.doc); }));
+}
+
+function openDoc(id) {
+  if (!DOC_LIST.some(([d]) => d === id)) return;
+  if (session && !window.confirm('Leave this session? Your answers so far will be lost.')) return;
+  doc = id;
+  tab = 'read';
+  if (id === 'test-format') save({ ...load(), read: true });
+  home();
+}
+
 function drillsHtml(s) {
   const cards = CATEGORIES.map((c) => {
     const st = s.cats[c.id];
@@ -206,8 +243,8 @@ function home() {
   clearInterval(timer);
   session = null;
   const s = load();
-  const tabs = [['guide', 'Guide'], ['drills', 'Drills'], ['tests', 'Papers & exams'], ['progress', 'Progress']];
-  const body = { guide: guideHtml, drills: drillsHtml, tests: testsHtml, progress: progressHtml }[tab](s);
+  const tabs = [['guide', 'Guide'], ['read', 'Read'], ['drills', 'Drills'], ['tests', 'Papers & exams'], ['progress', 'Progress']];
+  const body = { guide: guideHtml, read: readHtml, drills: drillsHtml, tests: testsHtml, progress: progressHtml }[tab](s);
   app.innerHTML = `
     <nav class="tabs">${tabs.map(([id, name]) => `<button data-tab="${id}" class="${id === tab ? 'on' : ''}">${name}</button>`).join('')}</nav>
     <section class="view">${body}</section>`;
@@ -220,7 +257,8 @@ function home() {
   on('[data-level]', (b) => { save({ ...load(), level: Number(b.dataset.level) }); home(); });
   const markRead = () => { save({ ...load(), read: true }); home(); };
   on('[data-skipread]', markRead);
-  app.querySelectorAll('[data-read]').forEach((a) => a.addEventListener('click', () => setTimeout(markRead, 0)));
+  on('[data-doc]', (b) => openDoc(b.dataset.doc));
+  if (tab === 'read') loadDoc();
   on('#reset', () => {
     if (!window.confirm('Clear all saved progress on this browser?')) return;
     save({ cats: {}, mocks: [], level: getLevel() });
@@ -483,3 +521,5 @@ function printPaper(id) {
 }
 
 home();
+
+document.querySelectorAll('header [data-doc]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); openDoc(a.dataset.doc); }));
