@@ -23,9 +23,9 @@ python3 -m http.server 8000     # or: npm start
 
 What it does:
 
-- **Guide**: a five-step path (read the format, baseline paper, drill your weakest types, seven-section exam, repeat) that shows only the next thing to do and ticks steps off from your saved progress. The Drills, Papers & exams and Progress tabs let you go straight to anything.
+- **Guide**: a five-step path (read the format, baseline paper, drill your weakest types, seven-section exam, repeat) that shows only the next thing to do and ticks steps off from your saved progress. The Read, Drills, Tests and Progress tabs let you go straight to anything.
 - **Sectioned exam**: seven separately timed sections in the order reported for the US test (general knowledge, odd word out, word opposites, figure analogies, figure sequences, quantitative knowledge, quantitative reasoning). 165 questions in 41 minutes of working time. You can skip and return inside a section, but not go back to an earlier one. Exams 1 and 2 are fixed; "Random exam" is new each time.
-- **Difficulty**: Easy, Standard or Hard for the figure questions. Hard adds rotation and size progressions and two rules acting on one feature.
+- **Difficulty**: Easy, Standard or Hard for every drill except general knowledge. Hard follows what research on item difficulty points to: number and letter series with a period of three, two operations at once or gaps that follow their own rule; logic with three-premise chains, a six-person ordering and real-word syllogisms where the believable answer is the wrong one; rarer vocabulary; two-step maths where the one-step answer is a trap; larger rotation shapes; and figure grids with rotation and size progressions or two rules on one feature.
 - **Practice papers A–E**: 40 mixed questions in 20 minutes, no feedback until the end, then a per-section breakdown and a full review with explanations. The five papers are fixed, so everyone gets the same questions. "Random paper" builds a new one each time.
 - **Printable papers**: the Print button gives a paper-and-pencil version with an answer key on a separate page.
 - **Drills by question type**: ten untimed questions with an explanation after each.
@@ -58,7 +58,7 @@ Real Mensa admission tests are confidential and copyrighted, and so is the paid 
 ## Development
 
 ```bash
-npm test    # checks every generator across 1,500 seeds per difficulty: unique options, exactly one correct answer, reproducible papers and exams
+npm test    # checks every generator across 1,500 seeds per difficulty: unique options, exactly one correct answer (every syllogism is checked against all possible arrangements of its groups), reproducible papers and exams
 ```
 
-Each generator takes a seeded random source (and a difficulty from 1 to 3, which only the figure generators use) and returns `{ category, title, promptHtml, options, answerIndex, explanation }`. To add a question type, write a generator in `js/generators/` and register it in `js/generators/index.js`.
+Each generator takes a seeded random source (and a difficulty from 1 to 3, which every generator but general knowledge uses) and returns `{ category, title, promptHtml, options, answerIndex, explanation }`. To add a question type, write a generator in `js/generators/` and register it in `js/generators/index.js`.

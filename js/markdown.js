@@ -63,7 +63,8 @@ function table(lines, start) {
   while (i < lines.length && lines[i].trim().startsWith('|')) { rows.push(cells(lines[i])); i += 1; }
   const [head, sep, ...body] = rows;
   const hasHead = sep && sep.every((c) => /^:?-+:?$/.test(c));
-  const tr = (r, tag) => `<tr>${r.map((c) => `<${tag}>${inline(c)}</${tag}>`).join('')}</tr>`;
+  const label = (k) => (hasHead ? ` data-label="${esc(head[k].replace(/\*/g, ''))}"` : '');
+  const tr = (r, tag) => `<tr>${r.map((c, k) => `<${tag}${tag === 'td' ? label(k) : ''}>${inline(c)}</${tag}>`).join('')}</tr>`;
   const html = hasHead
     ? `<thead>${tr(head, 'th')}</thead><tbody>${body.map((r) => tr(r, 'td')).join('')}</tbody>`
     : `<tbody>${rows.map((r) => tr(r, 'td')).join('')}</tbody>`;

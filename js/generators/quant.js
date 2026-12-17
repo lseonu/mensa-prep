@@ -84,6 +84,96 @@ const REASONING = [
 ];
 
 // Learned facts and procedures: recall, not reasoning.
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+const lcm = (a, b) => (a * b) / gcd(a, b);
+
+// Hard problems take two steps, and the obvious one-step answer is among the options.
+const HARD_REASONING = [
+  function upThenDown(r) {
+    let p, x;
+    do {
+      p = r.pick([100, 200, 400, 500]);
+      x = r.pick([10, 20, 25, 50]);
+    } while ((p * (10000 - x * x)) % 10000 !== 0);
+    const up = p + (p * x) / 100;
+    const ans = up - (up * x) / 100;
+    return {
+      text: `A price of $${p} rises by ${x}%, then the new price falls by ${x}%. What is the final price?`,
+      ans,
+      fmt: (v) => `$${v}`,
+      extra: [p, up, p - (p * x) / 100],
+      why: `Up ${x}%: $${up}. Down ${x}% of $${up} is $${(up * x) / 100}, leaving $${ans}. The fall is taken from a bigger number, so you end below $${p}.`,
+    };
+  },
+  function reversePercent(r) {
+    const x = r.pick([10, 20, 25, 40, 50]);
+    const orig = r.pick([40, 60, 80, 100, 120, 160, 200, 240]);
+    const sale = orig - (orig * x) / 100;
+    return {
+      text: `After a ${x}% discount a coat costs $${sale}. What did it cost before the discount?`,
+      ans: orig,
+      fmt: (v) => `$${v}`,
+      extra: [sale + (sale * x) / 100, sale + x, orig + (orig * x) / 100],
+      why: `$${sale} is ${100 - x}% of the original, so the original is $${sale} ÷ ${(100 - x) / 100} = $${orig}. Adding ${x}% of $${sale} back undershoots.`,
+    };
+  },
+  function together(r) {
+    const [a, b] = r.pick([[3, 6], [4, 12], [6, 12], [10, 15], [12, 24], [20, 30], [6, 3], [12, 4], [15, 10]]);
+    const ans = (a * b) / (a + b);
+    return {
+      text: `One pump fills a tank in ${a} hours, another in ${b} hours. How many hours do they take working together?`,
+      ans,
+      fmt: (v) => `${v} hours`,
+      extra: [(a + b) / 2, Math.min(a, b), a + b],
+      why: `Per hour they fill 1/${a} + 1/${b} = ${a + b}/${a * b} of the tank, so together they take ${a * b}/${a + b} = ${ans} hours, less than the faster pump alone.`,
+    };
+  },
+  function roundTrip(r) {
+    const [u, v] = r.pick([[30, 60], [40, 60], [20, 30], [60, 90], [40, 120], [10, 15], [60, 30], [45, 90]]);
+    const ans = (2 * u * v) / (u + v);
+    return {
+      text: `A cyclist rides to a town at ${u} km/h and back along the same road at ${v} km/h. What is the average speed for the whole trip?`,
+      ans,
+      fmt: (x) => `${x} km/h`,
+      extra: [(u + v) / 2, Math.abs(v - u), Math.max(u, v)],
+      why: `More time is spent at the slower speed, so the average is not ${(u + v) / 2}. Say each leg is ${lcm(u, v)} km: that takes ${lcm(u, v) / u} h out and ${lcm(u, v) / v} h back, so ${2 * lcm(u, v)} km in ${lcm(u, v) / u + lcm(u, v) / v} h is ${ans} km/h.`,
+    };
+  },
+  function ages(r) {
+    let b, m, k, n;
+    do {
+      m = r.int(3, 5);
+      k = r.int(2, m - 1);
+      n = r.int(2, 12);
+      b = (n * (k - 1)) / (m - k);
+    } while (!Number.isInteger(b) || b < 2 || b > 20);
+    return {
+      text: `Ana is ${m} times as old as her son. In ${n} years she will be ${k} times as old as him. How old is the son now?`,
+      ans: b,
+      fmt: (v) => `${v}`,
+      extra: [n, m * b, b + n],
+      why: `If the son is s, then ${m}s + ${n} = ${k}(s + ${n}), so ${m - k}s = ${n * (k - 1)} and s = ${b}. Check: ${m * b} + ${n} = ${m * b + n} = ${k} × ${b + n}.`,
+    };
+  },
+  function weightedAverage(r) {
+    let x, y, a, b;
+    do {
+      x = r.int(10, 30);
+      y = r.int(10, 30);
+      a = r.int(60, 90);
+      b = r.int(60, 90);
+    } while (x === y || a === b || (x * a + y * b) % (x + y) !== 0);
+    const ans = (x * a + y * b) / (x + y);
+    return {
+      text: `A class of ${x} students averaged ${a} on a test, and a class of ${y} averaged ${b}. What was the average of all ${x + y} students?`,
+      ans,
+      fmt: String,
+      extra: [Math.round((a + b) / 2), Math.floor((a + b) / 2), Math.ceil((a + b) / 2) + 1],
+      why: `Total marks: ${x} × ${a} + ${y} × ${b} = ${x * a + y * b}. Divided by ${x + y} gives ${ans}. The plain average of ${a} and ${b} ignores that the classes differ in size.`,
+    };
+  },
+];
+
 const KNOWLEDGE = [
   function fractionToDecimal(r) {
     const table = [
@@ -194,5 +284,6 @@ function build(rng, templates, title) {
 }
 
 export const quantKnowledge = (rng) => build(rng, KNOWLEDGE, 'Answer from memory, no calculator.');
-export const quantReasoning = (rng) => build(rng, REASONING, 'Solve quickly, no calculator.');
-export const quant = (rng) => (rng.chance(0.4) ? quantKnowledge(rng) : quantReasoning(rng));
+export const quantReasoning = (rng, level = 2) =>
+  build(rng, level === 3 && rng.chance(0.7) ? HARD_REASONING : REASONING, level === 3 ? 'Work it out, no calculator.' : 'Solve quickly, no calculator.');
+export const quant = (rng, level = 2) => (rng.chance(0.4) ? quantKnowledge(rng) : quantReasoning(rng, level));

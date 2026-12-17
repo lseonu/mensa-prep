@@ -234,6 +234,106 @@ const ANTONYMS = [
   ['Loosen', 'tighten', ['slacken', 'lose', 'lighten']],
 ];
 
+// Hard banks: rarer words, with distractors that sound alike or mean the reverse.
+const HARD_SYNONYMS = [
+  ['Laconic', 'terse', ['lazy', 'iconic', 'talkative']],
+  ['Pernicious', 'harmful', ['persistent', 'precious', 'harmless']],
+  ['Garrulous', 'talkative', ['grumpy', 'gracious', 'quiet']],
+  ['Sagacious', 'wise', ['spacious', 'saggy', 'foolish']],
+  ['Recalcitrant', 'defiant', ['recurring', 'obedient', 'calculating']],
+  ['Ameliorate', 'improve', ['worsen', 'amaze', 'ornament']],
+  ['Obfuscate', 'confuse', ['clarify', 'oblige', 'suffocate']],
+  ['Perfunctory', 'cursory', ['perfect', 'thorough', 'functional']],
+  ['Intransigent', 'unyielding', ['temporary', 'flexible', 'transparent']],
+  ['Munificent', 'generous', ['magnificent', 'municipal', 'miserly']],
+  ['Insipid', 'bland', ['insightful', 'spicy', 'timid']],
+  ['Truculent', 'aggressive', ['truthful', 'gentle', 'clumsy']],
+  ['Pellucid', 'clear', ['murky', 'polluted', 'pale']],
+  ['Diffident', 'shy', ['different', 'confident', 'careless']],
+  ['Querulous', 'complaining', ['curious', 'cheerful', 'quivering']],
+  ['Sanguine', 'optimistic', ['sanitary', 'gloomy', 'angular']],
+  ['Fastidious', 'fussy', ['fast', 'careless', 'fabulous']],
+  ['Enervate', 'weaken', ['energize', 'irritate', 'renovate']],
+  ['Exculpate', 'absolve', ['accuse', 'excavate', 'sculpt']],
+  ['Mendacious', 'dishonest', ['mending', 'truthful', 'generous']],
+  ['Impecunious', 'penniless', ['wealthy', 'impeccable', 'impatient']],
+  ['Inchoate', 'undeveloped', ['complete', 'enclosed', 'inherited']],
+  ['Perspicacious', 'perceptive', ['perspiring', 'dull', 'persistent']],
+  ['Lugubrious', 'mournful', ['slippery', 'cheerful', 'luxurious']],
+  ['Obsequious', 'servile', ['obvious', 'defiant', 'obscure']],
+  ['Parsimonious', 'stingy', ['generous', 'partial', 'parasitic']],
+  ['Quixotic', 'idealistic', ['quick', 'practical', 'exotic']],
+  ['Pusillanimous', 'cowardly', ['brave', 'puzzling', 'unanimous']],
+  ['Ebullient', 'exuberant', ['gloomy', 'brilliant', 'bulky']],
+  ['Desultory', 'aimless', ['focused', 'insulting', 'desolate']],
+  ['Vacillate', 'waver', ['vaccinate', 'decide', 'ventilate']],
+  ['Recondite', 'obscure', ['reconciled', 'simple', 'recent']],
+  ['Equanimity', 'composure', ['equality', 'agitation', 'animosity']],
+  ['Capricious', 'unpredictable', ['spacious', 'steady', 'captive']],
+  ['Abstruse', 'difficult', ['obvious', 'abusive', 'absent']],
+  ['Propitious', 'favourable', ['unlucky', 'precious', 'proper']],
+];
+
+const HARD_ANTONYMS = [
+  ['Prodigal', 'thrifty', ['wasteful', 'prodigious', 'gifted']],
+  ['Gregarious', 'reclusive', ['sociable', 'gracious', 'gorgeous']],
+  ['Magnanimous', 'petty', ['generous', 'enormous', 'unanimous']],
+  ['Zenith', 'nadir', ['peak', 'zero', 'summit']],
+  ['Placid', 'turbulent', ['calm', 'plastic', 'pale']],
+  ['Indolent', 'industrious', ['lazy', 'insolent', 'indulgent']],
+  ['Adroit', 'clumsy', ['skilful', 'adult', 'upright']],
+  ['Acrimonious', 'amicable', ['bitter', 'acrobatic', 'ceremonious']],
+  ['Ascetic', 'self-indulgent', ['austere', 'aesthetic', 'acidic']],
+  ['Censure', 'commend', ['condemn', 'census', 'censor']],
+  ['Eschew', 'embrace', ['avoid', 'chew', 'escape']],
+  ['Exacerbate', 'alleviate', ['aggravate', 'exaggerate', 'examine']],
+  ['Fervent', 'apathetic', ['passionate', 'fragrant', 'frequent']],
+  ['Impetuous', 'cautious', ['rash', 'impressive', 'important']],
+  ['Innocuous', 'harmful', ['harmless', 'innocent', 'inconspicuous']],
+  ['Loquacious', 'taciturn', ['chatty', 'local', 'luscious']],
+  ['Nebulous', 'definite', ['vague', 'nervous', 'fabulous']],
+  ['Opulent', 'squalid', ['lavish', 'opaque', 'optimal']],
+  ['Reticent', 'forthcoming', ['reserved', 'recent', 'reluctant']],
+  ['Sporadic', 'constant', ['occasional', 'spiritual', 'sparse']],
+  ['Vilify', 'extol', ['slander', 'verify', 'vitalize']],
+  ['Wane', 'wax', ['fade', 'wave', 'want']],
+  ['Bellicose', 'peaceable', ['warlike', 'bulky', 'beautiful']],
+  ['Ostentatious', 'modest', ['showy', 'cautious', 'obvious']],
+  ['Benign', 'malignant', ['kindly', 'beige', 'binary']],
+  ['Profuse', 'sparse', ['plentiful', 'profound', 'confused']],
+  ['Obdurate', 'yielding', ['stubborn', 'obscure', 'durable']],
+  ['Enmity', 'amity', ['hostility', 'entity', 'emptiness']],
+  ['Esoteric', 'mainstream', ['obscure', 'exotic', 'eccentric']],
+  ['Lethargic', 'energetic', ['sluggish', 'lethal', 'allergic']],
+  ['Austere', 'ornate', ['severe', 'austral', 'eastern']],
+  ['Laud', 'denounce', ['praise', 'loud', 'load']],
+  ['Nascent', 'moribund', ['emerging', 'nasal', 'decent']],
+  ['Inert', 'active', ['motionless', 'inner', 'invert']],
+  ['Credulous', 'sceptical', ['gullible', 'credible', 'incredible']],
+  ['Superfluous', 'essential', ['excessive', 'superficial', 'fluent']],
+];
+
+const HARD_ODD = [
+  [['Sonnet', 'Haiku', 'Limerick', 'Novella', 'Ode'], 'Novella', 'A novella is prose; the others are kinds of poem.'],
+  [['Basalt', 'Granite', 'Obsidian', 'Pumice', 'Marble'], 'Marble', 'Marble is a metamorphic rock; the others are igneous (formed from cooled magma or lava).'],
+  [['Larynx', 'Trachea', 'Bronchus', 'Alveolus', 'Oesophagus'], 'Oesophagus', 'The oesophagus carries food; the others are parts of the airway.'],
+  [['Allegro', 'Andante', 'Largo', 'Presto', 'Forte'], 'Forte', 'Forte means loud; the others are tempo (speed) markings.'],
+  [['Cirrus', 'Cumulus', 'Stratus', 'Nimbus', 'Zephyr'], 'Zephyr', 'A zephyr is a gentle wind; the others are cloud types.'],
+  [['Iambic', 'Trochaic', 'Dactylic', 'Anapestic', 'Onomatopoeic'], 'Onomatopoeic', 'The others name metrical feet in poetry; onomatopoeic describes words that imitate sounds.'],
+  [['Oak', 'Maple', 'Birch', 'Pine', 'Beech'], 'Pine', 'Pine is an evergreen conifer; the others are broadleaf trees that shed their leaves.'],
+  [['Dolphin', 'Whale', 'Seal', 'Shark', 'Manatee'], 'Shark', 'A shark is a fish; the others are marine mammals.'],
+  [['Bat', 'Penguin', 'Ostrich', 'Emu', 'Kiwi'], 'Bat', 'A bat is a mammal; the others are flightless birds.'],
+  [['Tungsten', 'Iron', 'Copper', 'Bronze', 'Zinc'], 'Bronze', 'Bronze is an alloy of copper and tin; the others are chemical elements.'],
+  [['Ruby', 'Sapphire', 'Emerald', 'Pearl', 'Diamond'], 'Pearl', 'A pearl is made by an oyster; the others are minerals.'],
+  [['Tibia', 'Fibula', 'Femur', 'Patella', 'Humerus'], 'Humerus', 'The humerus is in the arm; the others are leg bones.'],
+  [['Sloth', 'Envy', 'Pride', 'Greed', 'Charity'], 'Charity', 'Charity is a virtue; the others are among the seven deadly sins.'],
+  [['Iris', 'Retina', 'Cornea', 'Cochlea', 'Pupil'], 'Cochlea', 'The cochlea is in the ear; the others are parts of the eye.'],
+  [['Haughty', 'Arrogant', 'Conceited', 'Vain', 'Diffident'], 'Diffident', 'Diffident means shy and unsure of oneself; the others mean too proud.'],
+  [['Ponder', 'Muse', 'Reflect', 'Ruminate', 'Assert'], 'Assert', 'The others mean to think something over; to assert is to state it firmly.'],
+  [['Augment', 'Amplify', 'Enlarge', 'Bolster', 'Abridge'], 'Abridge', 'Abridge means shorten; the others mean make bigger or stronger.'],
+  [['Kilogram', 'Metre', 'Second', 'Ampere', 'Litre'], 'Litre', 'The litre is not one of the seven SI base units; the others are.'],
+];
+
 function wordMatch(rng, bank, label, relation) {
   const [word, ans, wrong] = rng.pick(bank);
   const { options, answerIndex } = buildOptions(rng, ans, wrong);
@@ -273,12 +373,23 @@ function oddOneOut(rng, bank = ODD) {
 }
 
 export const BANKS = { ANALOGIES, ODD, SYNONYMS, ANTONYMS };
+export const HARD_BANKS = { HARD_SYNONYMS, HARD_ANTONYMS, HARD_ODD };
 
-// The two verbal sections of the sectioned exam.
-export const oddWordOut = (rng) => ({ category: 'verbal', ...oddOneOut(rng, ODD_WORDS) });
-export const wordOpposites = (rng) => ({ category: 'verbal', ...wordMatch(rng, ANTONYMS, 'most nearly opposite to', 'is the opposite of') });
+// Hard mixes the rarer banks in; easy and standard keep the original ones.
+const hard = (rng, level) => level === 3 && rng.chance(0.7);
 
-export function verbal(rng) {
+export const oddWordOut = (rng, level = 2) => ({ category: 'verbal', ...oddOneOut(rng, hard(rng, level) ? HARD_ODD : ODD_WORDS) });
+export const wordOpposites = (rng, level = 2) => ({ category: 'verbal', ...wordMatch(rng, hard(rng, level) ? HARD_ANTONYMS : ANTONYMS, 'most nearly opposite to', 'is the opposite of') });
+
+export function verbal(rng, level = 2) {
+  if (hard(rng, level)) {
+    const x = rng.next();
+    const q =
+      x < 0.35 ? oddOneOut(rng, HARD_ODD)
+      : x < 0.7 ? wordMatch(rng, HARD_SYNONYMS, 'closest in meaning to', 'means')
+      : wordMatch(rng, HARD_ANTONYMS, 'most nearly opposite to', 'is the opposite of');
+    return { category: 'verbal', ...q };
+  }
   const x = rng.next();
   const q =
     x < 0.3 ? analogy(rng)

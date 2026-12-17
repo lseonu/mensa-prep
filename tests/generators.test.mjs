@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { makeRng } from '../js/rng.js';
 import { CATEGORIES, EXAM_SECTIONS, LEVELS, buildExam, buildSet, mockPlan } from '../js/generators/index.js';
 import { figKey, figureAnalogy, figureSequence } from '../js/generators/figures.js';
-import { BANKS } from '../js/generators/verbal.js';
+import { BANKS, HARD_BANKS } from '../js/generators/verbal.js';
+import { logic } from '../js/generators/logic.js';
+import { numberSeries } from '../js/generators/number.js';
+import { letterSeries } from '../js/generators/letters.js';
 import { PEOPLE } from '../js/generators/knowledge.js';
 import { key, rotations } from '../js/generators/spatial.js';
 import { matrix } from '../js/generators/matrix.js';
@@ -215,4 +218,106 @@ test('sectioned exam: seven sections in the reported shape, reproducible, no rep
       }
       assert.ok(exam[1].questions.every((q) => q.options.every((o) => /^\D+$/.test(o))), 'odd word out should be words only');
     }
+});
+
+// Syllogisms are checked against every possible arrangement of the groups (empty groups allowed).
+function parseClaim(text) {
+  const t = text.replace(/\.$/, '');
+  let m;
+  if ((m = t.match(/^All (.+) are (.+)$/))) return { kind: 'all', x: m[1], y: m[2] };
+  if ((m = t.match(/^No (.+) are (.+)$/))) return { kind: 'no', x: m[1], y: m[2] };
+  if ((m = t.match(/^Some (.+) are not (.+)$/))) return { kind: 'somenot', x: m[1], y: m[2] };
+  if ((m = t.match(/^Some (.+) are (.+)$/))) return { kind: 'some', x: m[1], y: m[2] };
+  throw new Error(`cannot parse "${text}"`);
+}
+function follows(premises, conclusion) {
+  const claims = [...premises, conclusion];
+  const terms = [...new Set(claims.flatMap((c) => [c.x, c.y]))];
+  assert.ok(terms.length <= 4, `too many terms: ${terms}`);
+  const bit = (term) => 1 << terms.indexOf(term);
+  const types = 1 << terms.length;
+  const holds = (c, model) => {
+    const xs = model.filter((t) => t & bit(c.x));
+    if (c.kind === 'all') return xs.every((t) => t & bit(c.y));
+    if (c.kind === 'no') return xs.every((t) => !(t & bit(c.y)));
+    if (c.kind === 'some') return xs.some((t) => t & bit(c.y));
+    return xs.some((t) => !(t & bit(c.y)));
+  };
+  for (let m = 0; m < 1 << types; m++) {
+    const model = [];
+    for (let t = 0; t < types; t++) if (m & (1 << t)) model.push(t);
+    if (premises.every((p) => holds(p, model)) && !holds(conclusion, model)) return false;
+  }
+  return true;
+}
+
+test('logic: in every syllogism exactly the marked option follows', () => {
+  const NONE = 'None of these necessarily follows';
+  for (const { id: level } of LEVELS)
+    for (let seed = 1; seed <= 400; seed++) {
+      const q = logic(makeRng(seed), level);
+      const body = q.promptHtml.replace(/<[^>]+>/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean);
+      if (!body[0].includes(' are ') || body[0].includes(' than ')) continue;
+      const premises = body.map(parseClaim);
+      const valid = q.options.map((o) => (o === NONE ? null : follows(premises, parseClaim(o))));
+      const anyValid = valid.some(Boolean);
+      q.options.forEach((o, i) => {
+        const right = o === NONE ? !anyValid : valid[i];
+        assert.equal(right, i === q.answerIndex, `level ${level} seed ${seed}: "${o}" ${right ? 'follows' : 'does not follow'}`);
+      });
+    }
+});
+
+test('logic: ordering clues fix one line and the marked person holds the asked rank', () => {
+  const MORE = { taller: 1, older: 1, faster: 1, shorter: -1, younger: -1, slower: -1 };
+  const ORD = { '': 0, second: 1, third: 2, fourth: 3, fifth: 4 };
+  for (const { id: level } of LEVELS)
+    for (let seed = 1; seed <= 400; seed++) {
+      const q = logic(makeRng(seed), level);
+      if (!q.promptHtml.includes(' than ')) continue;
+      const above = new Map(q.options.map((n) => [n, new Set()]));
+      for (const clue of q.promptHtml.replace(/<[^>]+>/g, '\n').split('\n').filter((l) => l.includes(' than '))) {
+        const [, a, word, b] = clue.trim().match(/^(\w+) is (\w+) than (\w+)\.$/);
+        const [hi, lo] = MORE[word] > 0 ? [a, b] : [b, a];
+        above.get(lo).add(hi);
+      }
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const set of above.values()) for (const x of [...set]) for (const y of above.get(x)) if (!set.has(y)) { set.add(y); grew = true; }
+      }
+      const ranks = q.options.map((n) => above.get(n).size);
+      assert.equal(new Set(ranks).size, q.options.length, `level ${level} seed ${seed}: order not fixed`);
+      const m = q.title.match(/^Who is (?:the )?(\w+ )?(\w+)\?$/);
+      const top = ['tallest', 'oldest', 'fastest'].includes(m[2]);
+      const k = ORD[(m[1] || '').trim()];
+      const want = top ? k : q.options.length - 1 - k;
+      assert.equal(ranks[q.answerIndex], want, `level ${level} seed ${seed}: wrong person`);
+    }
+});
+
+test('difficulty: hard series draw mostly from the hard patterns, easy never does', () => {
+  for (const gen of [numberSeries, letterSeries]) {
+    const share = (level) => Array.from({ length: 600 }, (_, s) => gen(makeRng(s + 1), level).meta.hard).filter(Boolean).length / 600;
+    assert.equal(share(1), 0);
+    assert.equal(share(2), 0);
+    assert.ok(share(3) > 0.6, `${gen.name}: ${share(3)}`);
+  }
+});
+
+test('hard word banks: at least 30 items each, all new, answers never among the distractors', () => {
+  const used = new Set([...BANKS.SYNONYMS, ...BANKS.ANTONYMS].map(([w]) => w.toLowerCase()));
+  for (const name of ['HARD_SYNONYMS', 'HARD_ANTONYMS']) {
+    const bank = HARD_BANKS[name];
+    assert.ok(bank.length >= 30, `${name}: ${bank.length}`);
+    for (const [word, ans, wrong] of bank) {
+      assert.ok(!used.has(word.toLowerCase()), `${name}: "${word}" repeats`);
+      used.add(word.toLowerCase());
+      assert.equal(wrong.length, 3);
+      assert.ok(!wrong.includes(ans) && !wrong.includes(word.toLowerCase()), `${name}: ${word}`);
+    }
+  }
+  const odd = HARD_BANKS.HARD_ODD;
+  assert.ok(odd.length >= 15);
+  for (const [items, ans] of odd) assert.ok(items.length === 5 && items.includes(ans) && items.every((w) => /^\D+$/.test(w)));
 });

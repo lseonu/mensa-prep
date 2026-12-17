@@ -200,7 +200,7 @@ function drillsHtml(s) {
   return `
     <h2>Practise one question type</h2>
     <p class="muted">Ten untimed questions with an explanation after each one.</p>
-    <div class="setting"><span>Figure difficulty</span><span class="seg">${levels}</span><span class="muted">Applies to matrix, analogy and sequence questions everywhere.</span></div>
+    <div class="setting"><span>Difficulty</span><span class="seg">${levels}</span><span class="muted">Applies to every drill except general knowledge, and to papers and exams. Hard adds longer patterns, two-step problems, rarer words and logic traps.</span></div>
     <div class="cards">${cards}</div>`;
 }
 
@@ -243,7 +243,7 @@ function home() {
   clearInterval(timer);
   session = null;
   const s = load();
-  const tabs = [['guide', 'Guide'], ['read', 'Read'], ['drills', 'Drills'], ['tests', 'Papers & exams'], ['progress', 'Progress']];
+  const tabs = [['guide', 'Guide'], ['read', 'Read'], ['drills', 'Drills'], ['tests', 'Tests'], ['progress', 'Progress']];
   const body = { guide: guideHtml, read: readHtml, drills: drillsHtml, tests: testsHtml, progress: progressHtml }[tab](s);
   app.innerHTML = `
     <nav class="tabs">${tabs.map(([id, name]) => `<button data-tab="${id}" class="${id === tab ? 'on' : ''}">${name}</button>`).join('')}</nav>

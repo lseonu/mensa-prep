@@ -15,8 +15,9 @@ export const rotations = (cells) => {
   return out;
 };
 
-function randomShape(rng) {
-  const n = rng.int(5, 6);
+function randomShape(rng, level = 2) {
+  const n = level === 1 ? 5 : level === 3 ? rng.int(7, 8) : rng.int(5, 6);
+  const span = level === 3 ? 4 : 3;
   const cells = [[0, 0]];
   const has = (x, y) => cells.some((c) => c[0] === x && c[1] === y);
   let guard = 0;
@@ -28,7 +29,7 @@ function randomShape(rng) {
     if (has(nx, ny)) continue;
     const xs = [...cells.map((c) => c[0]), nx];
     const ys = [...cells.map((c) => c[1]), ny];
-    if (Math.max(...xs) - Math.min(...xs) > 3 || Math.max(...ys) - Math.min(...ys) > 3) continue;
+    if (Math.max(...xs) - Math.min(...xs) > span || Math.max(...ys) - Math.min(...ys) > span) continue;
     cells.push([nx, ny]);
   }
   return normalize(cells);
@@ -44,7 +45,7 @@ function usable(shape) {
 function draw(shape) {
   const w = Math.max(...shape.map((c) => c[0])) + 1;
   const h = Math.max(...shape.map((c) => c[1])) + 1;
-  const s = 20;
+  const s = Math.min(20, 90 / Math.max(w, h));
   const ox = (100 - w * s) / 2;
   const oy = (100 - h * s) / 2;
   const rects = shape
@@ -53,10 +54,12 @@ function draw(shape) {
   return `<svg viewBox="0 0 100 100" class="fig" aria-hidden="true">${rects}</svg>`;
 }
 
-export function spatial(rng) {
+// Hard shapes have more cells, so the mirror images differ from the answer in fewer places.
+export function spatial(rng, level = 2) {
+  const min = level === 3 ? 7 : 5;
   let shape;
-  do shape = randomShape(rng);
-  while (shape.length < 5 || !usable(shape));
+  do shape = randomShape(rng, level);
+  while (shape.length < min || !usable(shape));
   const correct = rotations(shape)[rng.int(1, 3)];
   const mirrored = rng.shuffle(rotations(mirror(shape))).slice(0, 3);
   const { options, answerIndex } = buildOptions(rng, draw(correct), mirrored.map(draw), 4);
