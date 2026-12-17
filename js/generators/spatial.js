@@ -8,14 +8,14 @@ export const normalize = (cells) => {
 };
 export const key = (cells) => normalize(cells).map((c) => c.join(',')).join(' ');
 const rot = (cells) => normalize(cells.map(([x, y]) => [-y, x]));
-const mirror = (cells) => normalize(cells.map(([x, y]) => [-x, y]));
+export const mirror = (cells) => normalize(cells.map(([x, y]) => [-x, y]));
 export const rotations = (cells) => {
   const out = [normalize(cells)];
   for (let i = 0; i < 3; i++) out.push(rot(out[i]));
   return out;
 };
 
-function randomShape(rng, level = 2) {
+export function randomShape(rng, level = 2) {
   const n = level === 1 ? 5 : level === 3 ? rng.int(7, 8) : rng.int(5, 6);
   const span = level === 3 ? 4 : 3;
   const cells = [[0, 0]];
@@ -36,13 +36,13 @@ function randomShape(rng, level = 2) {
 }
 
 // Usable shapes have four distinct rotations and differ from every rotation of their mirror image.
-function usable(shape) {
+export function usable(shape) {
   const own = new Set(rotations(shape).map(key));
   if (own.size < 4) return false;
   return rotations(mirror(shape)).every((m) => !own.has(key(m)));
 }
 
-function draw(shape) {
+export function draw(shape) {
   const w = Math.max(...shape.map((c) => c[0])) + 1;
   const h = Math.max(...shape.map((c) => c[1])) + 1;
   const s = Math.min(20, 90 / Math.max(w, h));

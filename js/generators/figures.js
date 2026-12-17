@@ -2,6 +2,8 @@
 // drawn as inline SVG. Every figure is a small record of integer attributes, so an option
 // is right or wrong by comparing records, never by comparing pictures.
 
+import { shapeAnalogy, shapeSequence } from './transforms.js';
+
 /* ---------- glyph: a polygon with a marker dot on one of eight compass points ---------- */
 
 export const GLYPH_MODS = { sides: 4, fill: 3, size: 3, dot: 8 };
@@ -104,6 +106,7 @@ const describeGlyph = (f) =>
 /* ---------- figure analogies ---------- */
 
 export function figureAnalogy(rng, level = 2) {
+  if (level >= 3 && rng.chance(0.4)) return shapeAnalogy(rng);
   const count = level <= 1 ? 1 : level === 2 ? 2 : rng.int(2, 3);
   let a, b, c, answer, delta, changed;
   do {
@@ -237,6 +240,7 @@ function gridSequence(rng, level) {
 }
 
 export function figureSequence(rng, level = 2) {
+  if (level >= 3 && rng.chance(0.35)) return shapeSequence(rng);
   const s = rng.chance(0.5) ? glyphSequence(rng, level) : gridSequence(rng, level);
   const { options, answerIndex, optionFigs } = figureOptions(rng, s.answer, s.lures, s.fillers, 5);
   const cells = s.figs.slice(0, SHOWN).map((f) => `<div class="cell">${drawFig(f)}</div>`).join('');

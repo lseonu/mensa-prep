@@ -10,6 +10,7 @@ import { letterSeries } from '../js/generators/letters.js';
 import { PEOPLE } from '../js/generators/knowledge.js';
 import { key, rotations } from '../js/generators/spatial.js';
 import { matrix } from '../js/generators/matrix.js';
+import { key as shapeKey } from '../js/generators/spatial.js';
 
 function assertWellFormed(q, where) {
   assert.ok(q.options.length >= 4 && q.options.length <= 6, `${where}: ${q.options.length} options`);
@@ -43,6 +44,7 @@ test('figure analogies: the change from A to B, applied to C, gives exactly one 
     for (let seed = 1; seed <= 1500; seed++) {
       const where = `level ${level} seed ${seed}`;
       const q = figureAnalogy(makeRng(seed), level);
+      if (q.meta.kind === 'transform') continue;
       const { a, b, c, optionFigs } = q.meta;
       assert.notEqual(figKey(a), figKey(c), `${where}: C repeats A`);
       assert.notEqual(figKey(a), figKey(b), `${where}: nothing changes`);
@@ -79,6 +81,7 @@ test('figure sequences: every rule that fits the row predicts the one answer', (
     for (let seed = 1; seed <= 1500; seed++) {
       const where = `level ${level} seed ${seed}`;
       const q = figureSequence(makeRng(seed), level);
+      if (q.meta.kind === 'transform') continue;
       const { shown, answer, mods } = q.meta;
       assert.equal(shown.length, 5);
       assert.ok(new Set(shown.map(figKey)).size > 1, `${where}: nothing changes`);
@@ -138,7 +141,7 @@ test('difficulty: easy has no progression grids and hard changes more features',
   const kinds = (level) => new Set(Array.from({ length: 300 }, (_, i) => matrix(makeRng(i + 1), level).meta?.kind));
   assert.ok(!kinds(1).has('progression'));
   assert.ok(kinds(3).has('progression'));
-  const changed = (level) => Array.from({ length: 300 }, (_, i) => figureAnalogy(makeRng(i + 1), level).meta.changed.length);
+  const changed = (level) => Array.from({ length: 300 }, (_, i) => figureAnalogy(makeRng(i + 1), level).meta.changed?.length ?? 2);
   assert.ok(changed(1).every((n) => n === 1));
   assert.ok(changed(3).every((n) => n >= 2));
 });
@@ -320,4 +323,80 @@ test('hard word banks: at least 30 items each, all new, answers never among the 
   const odd = HARD_BANKS.HARD_ODD;
   assert.ok(odd.length >= 15);
   for (const [items, ans] of odd) assert.ok(items.length === 5 && items.includes(ans) && items.every((w) => /^\D+$/.test(w)));
+});
+
+// The eight ways to turn or flip a block shape, written out here rather than imported.
+const norm = (cells) => {
+  const mx = Math.min(...cells.map((c) => c[0]));
+  const my = Math.min(...cells.map((c) => c[1]));
+  return cells.map(([x, y]) => [x - mx, y - my]);
+};
+const D4 = [
+  ([x, y]) => [x, y], ([x, y]) => [-y, x], ([x, y]) => [-x, -y], ([x, y]) => [y, -x],
+  ([x, y]) => [-x, y], ([x, y]) => [x, -y], ([x, y]) => [y, x], ([x, y]) => [-y, -x],
+].map((f) => (cells) => norm(cells.map(f)));
+const sk = shapeKey;
+
+test('hard shape analogies: one turn or flip takes A to B, and only one option is C moved the same way', () => {
+  let checked = 0;
+  for (let seed = 1; seed <= 1500; seed++) {
+    const q = figureAnalogy(makeRng(seed), 3);
+    if (q.meta.kind !== 'transform') continue;
+    checked++;
+    const { a, b, c, optionShapes } = q.meta;
+    const moves = D4.filter((g) => sk(g(a)) === sk(b));
+    assert.equal(moves.length, 1, `seed ${seed}: ${moves.length} moves take A to B`);
+    assert.ok(D4.every((g) => sk(g(a)) !== sk(c)), `seed ${seed}: C is A turned or flipped`);
+    const want = sk(moves[0](c));
+    const hits = optionShapes.map((o, i) => (sk(o) === want ? i : -1)).filter((i) => i >= 0);
+    assert.deepEqual(hits, [q.answerIndex], `seed ${seed}`);
+    assert.equal(new Set(optionShapes.map(sk)).size, optionShapes.length);
+  }
+  assert.ok(checked > 400, `${checked}`);
+});
+
+test('hard shape sequences: every repeating or alternating move that fits the row predicts the one answer', () => {
+  let checked = 0;
+  for (let seed = 1; seed <= 1500; seed++) {
+    const q = figureSequence(makeRng(seed), 3);
+    if (q.meta.kind !== 'transform') continue;
+    checked++;
+    const { shown, optionShapes } = q.meta;
+    const ks = shown.map(sk);
+    const preds = new Set();
+    for (const g1 of D4)
+      for (const g2 of D4)
+        if (shown.slice(1).every((f, i) => sk((i % 2 ? g2 : g1)(shown[i])) === ks[i + 1])) preds.add(sk((shown.length % 2 ? g1 : g2)(shown.at(-1))));
+    for (const period of [1, 2, 3, 4]) if (ks.every((k, i) => i < period || k === ks[i - period])) preds.add(ks[ks.length - period]);
+    assert.equal(preds.size, 1, `seed ${seed}: ${preds.size} readings`);
+    const [want] = preds;
+    const hits = optionShapes.map((o, i) => (sk(o) === want ? i : -1)).filter((i) => i >= 0);
+    assert.deepEqual(hits, [q.answerIndex], `seed ${seed}`);
+  }
+  assert.ok(checked > 300, `${checked}`);
+});
+
+test('hard counting grids: every add, subtract or step reading of the rows and columns gives the same count', () => {
+  const rules = [
+    (a, b) => a + b, (a, b) => a - b, (a, b) => b - a, (a, b) => b + (b - a), (a, b) => a * b,
+  ];
+  let checked = 0;
+  for (let seed = 1; seed <= 1500; seed++) {
+    const q = matrix(makeRng(seed), 3);
+    if (q.meta?.kind !== 'arith') continue;
+    checked++;
+    const { rows, answer, optionRecs } = q.meta;
+    const cols = [0, 1, 2].map((c) => rows.map((r) => r[c]));
+    const preds = new Set();
+    for (const f of rules) {
+      if (rows.slice(0, 2).every(([a, b, c]) => f(a, b) === c)) preds.add(f(rows[2][0], rows[2][1]));
+      if (cols.slice(0, 2).every(([a, b, c]) => f(a, b) === c)) preds.add(f(cols[2][0], cols[2][1]));
+    }
+    assert.deepEqual([...preds], [answer.n], `seed ${seed}: readings ${[...preds]}`);
+    const k = (x) => `${x.shape}|${x.n}|${x.fill}`;
+    const hits = optionRecs.map((o, i) => (k(o) === k(answer) ? i : -1)).filter((i) => i >= 0);
+    assert.deepEqual(hits, [q.answerIndex]);
+    assert.equal(new Set(optionRecs.map(k)).size, optionRecs.length);
+  }
+  assert.ok(checked > 250, `${checked}`);
 });

@@ -18,8 +18,7 @@ const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'cross'];
 const FILLS = ['empty', 'shaded', 'solid'];
 const POS = { 1: [[50, 50]], 2: [[30, 50], [70, 50]], 3: [[50, 28], [28, 70], [72, 70]] };
 
-function drawShape(shape, x, y, fill) {
-  const r = 15;
+function drawShape(shape, x, y, fill, r = 15) {
   const style =
     fill === 'solid'
       ? 'fill="currentColor"'
@@ -37,7 +36,7 @@ function drawShape(shape, x, y, fill) {
     case 'diamond':
       return `<polygon points="${x},${y - r} ${x + r},${y} ${x},${y + r} ${x - r},${y}" ${common}/>`;
     default: {
-      const w = 5;
+      const w = r / 3;
       return `<polygon points="${x - w},${y - r} ${x + w},${y - r} ${x + w},${y - w} ${x + r},${y - w} ${x + r},${y + w} ${x + w},${y + w} ${x + w},${y + r} ${x - w},${y + r} ${x - w},${y + w} ${x - r},${y + w} ${x - r},${y - w} ${x - w},${y - w}" ${common}/>`;
     }
   }
@@ -210,11 +209,78 @@ function progressionMatrix(rng, level) {
 }
 
 // Share of attribute / overlay puzzles at each difficulty; the rest are progressions.
+/* ---------- Type 4 (hard only): the third count is worked out from the first two ---------- */
+
+const ARITH = {
+  add: { fits: ([a, b, c]) => a + b === c, make: (rng) => { const a = rng.int(1, 6); const b = rng.int(1, 9 - a); return [a, b, a + b]; },
+    text: 'the third count is the first two added together' },
+  sub: { fits: ([a, b, c]) => a - b === c, make: (rng) => { const a = rng.int(3, 9); const b = rng.int(1, a - 1); return [a, b, a - b]; },
+    text: 'the third count is the first minus the second' },
+  step: { fits: ([a, b, c]) => b - a === c - b, make: (rng) => { const d = rng.pick([-3, -2, 2, 3]); const a = d > 0 ? rng.int(1, 9 - 2 * d) : rng.int(1 - 2 * d, 9); return [a, a + d, a + 2 * d]; },
+    text: 'the count changes by the same amount from cell to cell' },
+};
+
+// Every counting rule that fits both complete rows, or both complete columns, and what it says the missing count is.
+export function readings(g) {
+  const out = new Set();
+  const cols = [0, 1, 2].map((c) => g.map((r) => r[c]));
+  for (const r of Object.values(ARITH)) {
+    if (g.slice(0, 2).every(r.fits)) for (let n = -20; n <= 30; n++) if (r.fits([g[2][0], g[2][1], n])) out.add(n);
+    if (cols.slice(0, 2).every(r.fits)) for (let n = -20; n <= 30; n++) if (r.fits([cols[2][0], cols[2][1], n])) out.add(n);
+  }
+  return out;
+}
+
+function drawCount({ shape, n, fill }) {
+  const rows = Math.ceil(n / 3);
+  const out = [];
+  for (let r = 0; r < rows; r++) {
+    const k = Math.min(3, n - 3 * r);
+    for (let i = 0; i < k; i++) out.push(drawShape(shape, 50 + (i - (k - 1) / 2) * 28, 50 + (r - (rows - 1) / 2) * 28, fill, 10));
+  }
+  return svg(out.join(''));
+}
+
+function arithMatrix(rng) {
+  const ruleKey = rng.pick(Object.keys(ARITH));
+  const rule = ARITH[ruleKey];
+  let rows;
+  do rows = [rule.make(rng), rule.make(rng), rule.make(rng)];
+  while (new Set(rows.map(String)).size < 3 || readings(rows).size !== 1);
+  const shapes = rng.shuffle(SHAPES).slice(0, 3);
+  const fills = rng.shuffle(FILLS);
+  const cells = [];
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) cells.push({ shape: shapes[r], n: rows[r][c], fill: fills[c] });
+  const answer = cells[8];
+  const [a, b] = rows[2];
+  const counts = [answer.n + 1, answer.n - 1, a + b, a - b, b + (b - a), a * b].filter((v) => v >= 1 && v <= 9 && v !== answer.n);
+  const recs = [
+    ...counts.map((n) => ({ ...answer, n })),
+    { ...answer, shape: shapes[0] },
+    { ...answer, fill: fills[0] },
+  ];
+  const k = (x) => `${x.shape}|${x.n}|${x.fill}`;
+  const seen = new Set([k(answer)]);
+  const wrong = [];
+  for (const x of rng.shuffle(recs)) if (!seen.has(k(x)) && wrong.length < 5) { seen.add(k(x)); wrong.push(x); }
+  const figs = rng.shuffle([answer, ...wrong]);
+  return {
+    promptHtml: gridHtml(cells.map(drawCount)),
+    options: figs.map(drawCount),
+    answerIndex: figs.indexOf(answer),
+    explanation: `Count the shapes in each row: ${rule.text} (${rows.slice(0, 2).map((r) => r.join(', ')).join(' and ')}). In the last row that gives ${answer.n}. The shape stays the same along a row and the shading down a column.`,
+    meta: { kind: 'arith', rule: ruleKey, rows, answer, optionRecs: figs },
+  };
+}
+
 const MIX = { 1: [0.7, 1], 2: [0.4, 0.7], 3: [0.2, 0.45] };
 
 export function matrix(rng, level = 2) {
   const [attr, overlay] = MIX[level] || MIX[2];
   const x = rng.next();
-  const q = x < attr ? attributeMatrix(rng, level) : x < overlay ? overlayMatrix(rng) : progressionMatrix(rng, level);
+  // Hard gives a quarter of its grids to the counting rules and keeps the rest in the same proportions.
+  if (level >= 3 && x < 0.25) return { category: 'matrix', title: 'Which option completes the pattern?', figureOptions: true, ...arithMatrix(rng) };
+  const y = level >= 3 ? (x - 0.25) / 0.75 : x;
+  const q = y < attr ? attributeMatrix(rng, level) : y < overlay ? overlayMatrix(rng) : progressionMatrix(rng, level);
   return { category: 'matrix', title: 'Which option completes the pattern?', figureOptions: true, ...q };
 }
